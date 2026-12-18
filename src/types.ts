@@ -44,4 +44,6 @@ export type HealthIssue = {
   label: string
   detail: string
   path?: string
+  line?: number
+  snippet?: string
 }

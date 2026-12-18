@@ -2,9 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import type { ProjectData } from '../types'
 
-type Props = { project: ProjectData; selected: string | null; onSelect: (id: string) => void; query: string }
+type Props = { project: ProjectData; selected: string | null; onSelect: (id: string) => void; onOpen: (id: string) => void; query: string }
 
-export function GraphCanvas({ project, selected, onSelect, query }: Props) {
+export function GraphCanvas({ project, selected, onSelect, onOpen, query }: Props) {
   const [zoom, setZoom] = useState(0.72)
   const [pan, setPan] = useState({ x: 30, y: 25 })
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
@@ -35,11 +35,12 @@ export function GraphCanvas({ project, selected, onSelect, query }: Props) {
             <path d="M 0 0 L 10 5 L 0 10 z" />
           </marker>
         </defs>
-        {visible.map(node => <g key={node.id} className={`graph-node ${selected === node.id ? 'selected' : ''}`} transform={`translate(${node.x} ${node.y})`} onClick={() => onSelect(node.id)}>
+        {visible.map(node => <g key={node.id} className={`graph-node ${selected === node.id ? 'selected' : ''}`} transform={`translate(${node.x} ${node.y})`} onClick={() => onSelect(node.id)} onDoubleClick={() => onOpen(node.id)}>
           <rect x="-72" y="-26" width="144" height="52" rx="8" />
           <circle cx="-52" cy="-8" r="4" className={`lang-${node.language}`} />
           <text x="-40" y="-4" className="node-name">{node.label.length > 16 ? `${node.label.slice(0, 15)}…` : node.label}</text>
           <text x="-40" y="13" className="node-meta">{node.lines} lines · {node.group}</text>
+          <title>{node.path} — double-click to open source</title>
         </g>)}
       </g>
     </svg>

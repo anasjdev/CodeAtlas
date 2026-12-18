@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Archive, Bug, Code2, Download, ExternalLink, FileJson, FolderOpen, LockKeyhole, Menu, Network, Search, ShieldCheck, StickyNote, Wrench, X } from 'lucide-react'
 import { GraphCanvas } from './components/GraphCanvas'
 import { Inspector } from './components/Inspector'
+import { CodeViewer } from './components/CodeViewer'
 import { buildProject, readFileList } from './parser'
 import { loadProject, saveProject } from './indexedDbStorage'
 import type { HealthIssue, ProjectData, SourceFile } from './types'
@@ -31,6 +32,7 @@ function App() {
   const [error, setError] = useState('')
   const [view, setView] = useState<'graph' | 'health' | 'notes'>('graph')
   const [healthFilter, setHealthFilter] = useState<'all' | 'errors' | 'security' | 'maintenance'>('all')
+  const [openFile, setOpenFile] = useState<string | null>(null)
   const [mobileNav, setMobileNav] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -92,13 +94,19 @@ function App() {
   }
 
   const selectedNode = project?.nodes.find(node => node.id === selected) || null
+  const openSourceFile = project?.files.find(file => file.path === openFile) || null
   const issues = useMemo<HealthIssue[]>(() => {
     if (!project) return []
     const output: HealthIssue[] = []
     project.nodes.forEach(node => {
-      if (node.errors) output.push({ type: 'error', category: 'errors', severity: 'high', label: `${node.errors} likely error pattern${node.errors > 1 ? 's' : ''}`, detail: node.path, path: node.path })
-      if (node.security.length) output.push({ type: 'security', category: 'security', severity: 'high', label: `${node.security.length} security pattern${node.security.length > 1 ? 's' : ''}`, detail: `${node.path} · ${node.security.join(', ')}`, path: node.path })
-      if (node.todos) output.push({ type: 'todo', category: 'maintenance', severity: 'low', label: `${node.todos} TODO marker${node.todos > 1 ? 's' : ''}`, detail: node.path, path: node.path })
+      const source = project.files.find(file => file.path === node.path)
+      const sourceLines = source?.content.split(/\r?\n/) || []
+      const errorLine = sourceLines.findIndex(line => /console\.error|throw\s+new\s+Error|catch\s*\([^)]*\)\s*\{\s*\}/.test(line))
+      const securityLine = sourceLines.findIndex(line => /(?:sk-|AKIA|ASIA|gh[pousr]_|github_pat_|AIza|postgres:\/\/|mysql:\/\/|mongodb|redis:\/\/|BEGIN .*PRIVATE KEY|api[_-]?key|secret|token|password)\s*[:=]?/.test(line))
+      const todoLine = sourceLines.findIndex(line => /TODO|FIXME/.test(line))
+      if (node.errors) output.push({ type: 'error', category: 'errors', severity: 'high', label: `${node.errors} likely error pattern${node.errors > 1 ? 's' : ''}`, detail: node.path, path: node.path, line: errorLine >= 0 ? errorLine + 1 : undefined, snippet: errorLine >= 0 ? sourceLines[errorLine].trim() : undefined })
+      if (node.security.length) output.push({ type: 'security', category: 'security', severity: 'high', label: `${node.security.length} security pattern${node.security.length > 1 ? 's' : ''}`, detail: `${node.path} · ${node.security.join(', ')}`, path: node.path, line: securityLine >= 0 ? securityLine + 1 : undefined, snippet: securityLine >= 0 ? sourceLines[securityLine].trim() : undefined })
+      if (node.todos) output.push({ type: 'todo', category: 'maintenance', severity: 'low', label: `${node.todos} TODO marker${node.todos > 1 ? 's' : ''}`, detail: node.path, path: node.path, line: todoLine >= 0 ? todoLine + 1 : undefined, snippet: todoLine >= 0 ? sourceLines[todoLine].trim() : undefined })
       if (node.lines > 500) output.push({ type: 'large', category: 'maintenance', severity: 'medium', label: 'Large module', detail: `${node.lines} lines`, path: node.path })
       if (!node.test && node.language !== 'css' && node.language !== 'json') output.push({ type: 'test', category: 'maintenance', severity: 'low', label: 'No test naming match', detail: node.path, path: node.path })
     })
@@ -152,6 +160,7 @@ function App() {
       setError('Open a project to use this view.')
       return
     }
+    if (nextView === 'health') setOpenFile(null)
     setView(nextView)
     setMobileNav(false)
   }
@@ -164,7 +173,7 @@ function App() {
         <button onClick={openDirectory} disabled={loading}><FolderOpen size={15}/>{loading ? 'Reading…' : 'Open folder'}</button>
         <button onClick={exportJson}><FileJson size={15}/>JSON</button>
         <button onClick={exportMarkdown}><Download size={15}/>Markdown</button>
-        <button onClick={exportHtml}><Archive size={15}/>Report</button>
+        <button onClick={exportHtml}><Archive size={15}/>Export</button>
       </div>
     </header>
     <input ref={fileInput} hidden type="file" multiple accept=".ts,.tsx,.js,.jsx,.mjs,.cjs,.py,.css,.scss,.sass,.html,.json" onChange={fileFallback}/>
@@ -191,7 +200,7 @@ function App() {
           <div className="project-stats"><span><strong>{project.nodes.length}</strong>modules</span><span><strong>{project.edges.length}</strong>dependencies</span><span><strong>{issues.length}</strong>findings</span></div>
           <label className="search"><Search size={14}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find module…"/></label>
         </div>
-        {view === 'graph' && <div className="workspace-body"><GraphCanvas project={project} selected={selected} onSelect={setSelected} query={query}/><Inspector project={project} node={selectedNode} onNote={updateNote}/></div>}
+        {view === 'graph' && <div className="workspace-body"><GraphCanvas project={project} selected={selected} onSelect={setSelected} onOpen={id => setOpenFile(id)} query={query}/><Inspector project={project} node={selectedNode} onNote={updateNote}/></div>}
         {view === 'health' && <div className="health-view">
           <div className="health-summary"><ShieldCheck size={28}/><h2>Health & Security</h2><p>{issues.length === 0 ? 'No automated findings.' : `${issues.length} findings worth reviewing.`}</p></div>
           <div className="health-tabs">
@@ -200,11 +209,12 @@ function App() {
             <button className={healthFilter === 'security' ? 'active' : ''} onClick={() => setHealthFilter('security')}><LockKeyhole size={13}/>Security</button>
             <button className={healthFilter === 'maintenance' ? 'active' : ''} onClick={() => setHealthFilter('maintenance')}><Wrench size={13}/>Maintenance</button>
           </div>
-          <div className="issue-grid">{visibleIssues.map((issue,index) => <button key={`${issue.path}-${index}`} className={`severity-${issue.severity}`} onClick={() => { setSelected(issue.path || null); setView('graph') }}><AlertTriangle size={15}/><div><strong>{issue.label}</strong><span>{issue.detail}</span></div></button>)}</div>
+          <div className="issue-grid">{visibleIssues.map((issue,index) => <button key={`${issue.path}-${index}`} className={`severity-${issue.severity}`} title={issue.snippet || issue.detail} onClick={() => { setSelected(issue.path || null); setOpenFile(issue.path || null); setView('graph') }}><AlertTriangle size={15}/><div><strong>{issue.label}</strong><span>{issue.detail}</span>{issue.line && <code>Line {issue.line}: {issue.snippet}</code>}</div></button>)}</div>
           {visibleIssues.length === 0 && <div className="empty-notes"><ShieldCheck size={24}/><span>No findings in this category.</span></div>}
         </div>}
         {view === 'notes' && <div className="notes-view"><h2>Architecture notes</h2><p>Decision records and implementation context attached to modules.</p>{Object.entries(project.notes).filter(([,note]) => note).map(([path,note]) => <article key={path}><code>{path}</code><p>{note}</p></article>)}{Object.values(project.notes).every(note => !note) && <div className="empty-notes"><StickyNote size={24}/><span>Select a module in the graph and add its first architecture note.</span></div>}</div>}
       </section>}
+      {openSourceFile && <CodeViewer file={openSourceFile} onClose={() => setOpenFile(null)}/>}
     </main>
     <footer><span><ShieldCheck size={13}/>Your project stays on this device</span><a href="https://anasjdev.github.io/MY_SKILLS/" target="_blank" rel="noopener noreferrer"><ExternalLink size={13}/>Built by Anas Interactive</a></footer>
   </div>
