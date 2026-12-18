@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#0b0b0d"/>
+  <rect x="70" y="70" width="1060" height="490" rx="28" fill="#111114" stroke="#27272a"/>
+  <g transform="translate(128 165)">
+    <rect width="300" height="300" rx="64" fill="#0b0b0d" stroke="#3f3f46" stroke-width="3"/>
+    <path d="M215 84A86 86 0 1 0 215 216" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
+    <path d="M129 205 167 104 205 205M143 168h48" fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="205" y="138" width="29" height="29" rx="7" fill="#8b5cf6"/>
+  </g>
+  <text x="490" y="260" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="92" font-weight="700" letter-spacing="-4">CodeAtlas</text>
+  <text x="495" y="330" fill="#a1a1aa" font-family="Arial, Helvetica, sans-serif" font-size="32">Local codebase architecture explorer</text>
+  <text x="495" y="390" fill="#8b5cf6" font-family="Courier New, monospace" font-size="23" letter-spacing="2">PRIVATE · LOCAL · OFFLINE</text>
+  <path d="M495 445h470" stroke="#27272a" stroke-width="2"/>
+  <text x="495" y="485" fill="#71717a" font-family="Courier New, monospace" font-size="20">Dependencies · Bugs · Security · Module health</text>
+</svg>
